@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Parcel Registry API
+  version: "1.0.0"
+  description: >-
+    Serves cadastral parcels and their geometry. Source data is held in
+    EPSG:27700 and published here directly.
+servers:
+  - url: https://api.example.com
+paths:
+  /features:
+    get:
+      operationId: listFeatures
+      summary: List every parcel
+      description: >-
+        Returns the full parcel set. Each position is expressed as
+        latitude, longitude.
+      responses:
+        "200":
+          description: All parcels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureCollection"
+
+  /features/{featureId}:
+    get:
+      operationId: getFeature
+      summary: Fetch one parcel
+      parameters:
+        - name: featureId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A single parcel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feature"
+
+  /features/nearest:
+    get:
+      operationId: nearestFeatures
+      summary: Find the nearest parcels to a point
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Nearby parcels, closest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureCollection"
+
+  /features/bulk:
+    post:
+      operationId: bulkImportFeatures
+      summary: Bulk import parcels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureCollection"
+      responses:
+        "200":
+          description: Every parcel was imported.
+
+  /geofences:
+    get:
+      operationId: listGeofences
+      summary: List geofences that intersect an area
+      parameters:
+        - name: bbox
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching geofences.
+          content:
+            application/geo+json:
+              schema:
+                $ref: "#/components/schemas/FeatureCollection"
+
+  /tiles/{z}/{x}/{y}.mvt:
+    get:
+      operationId: getTile
+      summary: Render a vector tile
+      parameters:
+        - name: z
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: x
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: y
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: A Mapbox Vector Tile.
+          content:
+            application/vnd.mapbox-vector-tile: {}
+
+components:
+  schemas:
+    FeatureCollection:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/Feature"
+
+    Feature:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [Feature]
+        geometry:
+          $ref: "#/components/schemas/Geometry"
+        properties:
+          type: object
+
+    Geometry:
+      type: object
+      description: Any GeoJSON geometry.
+
+    PointGeometry:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [Point]
+        coordinates:
+          type: string
+          description: Comma separated pair.
+
+    Position:
+      type: array
+      items:
+        type: number
+      example: [51.5074, -122.4194]
+
+    Centroid:
+      type: object
+      properties:
+        lat:
+          type: number
+        lon:
+          type: number

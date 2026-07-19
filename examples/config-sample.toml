@@ -1,0 +1,23 @@
+# Sample configuration for geojson-openapi-lint.
+#
+# Copy this to `.geojson-openapi-lint.toml` in your repository root (or move
+# the keys under `[tool.geojson-openapi-lint]` in pyproject.toml). It is named
+# `config-sample.toml` here so that it is not auto-discovered when the example
+# specs are linted.
+
+# Findings at or above this severity make the run exit 1.
+# One of: error, warning, info, never.
+fail-on = "error"
+
+# Rules that never run anywhere.
+disable = ["GEO014"]
+
+# Promote or demote individual rules.
+[severity]
+GEO003 = "error"    # a missing bbox filter is a release blocker for us
+GEO012 = "info"     # versioning is handled by the gateway, not the spec
+
+# Suppress rules for particular OpenAPI paths (fnmatch globs).
+[per-path-ignores]
+"/internal/*" = ["GEO001", "GEO002", "GEO012"]
+"/v1/tiles/*" = ["GEO014"]

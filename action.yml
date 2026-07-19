@@ -1,0 +1,98 @@
+name: geojson-openapi-lint
+description: >-
+  Lint OpenAPI 3.0/3.1 documents that expose GeoJSON and other spatial
+  endpoints, with SARIF output for GitHub code scanning.
+author: geospatial-api.com
+
+branding:
+  icon: map-pin
+  color: green
+
+inputs:
+  spec:
+    description: >-
+      One or more spec files to lint. Whitespace separated; shell globs such as
+      `specs/*.yaml` are expanded by the action.
+    required: true
+  format:
+    description: "Output format: pretty, json, sarif or github."
+    required: false
+    default: github
+  fail-on:
+    description: "Minimum severity that fails the step: error, warning, info or never."
+    required: false
+    default: error
+  config:
+    description: >-
+      Path to a config file (.geojson-openapi-lint.toml or a pyproject.toml
+      containing [tool.geojson-openapi-lint]). Leave empty to auto-discover.
+    required: false
+    default: ""
+  output:
+    description: >-
+      Write the report to this file instead of stdout. Required when you intend
+      to upload SARIF with github/codeql-action/upload-sarif.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory to run the linter from.
+    required: false
+    default: "."
+  python-version:
+    description: Python version used to run the linter.
+    required: false
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: "0 = clean, 1 = findings at or above the threshold, 2 = usage/parse error."
+    value: ${{ steps.lint.outputs.exit-code }}
+  report:
+    description: Path to the written report, when the `output` input was set.
+    value: ${{ steps.lint.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install geojson-openapi-lint
+      shell: bash
+      run: python -m pip install --disable-pip-version-check --quiet "$GITHUB_ACTION_PATH"
+
+    - name: Run geojson-openapi-lint
+      id: lint
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GEOLINT_SPEC: ${{ inputs.spec }}
+        GEOLINT_FORMAT: ${{ inputs.format }}
+        GEOLINT_FAIL_ON: ${{ inputs.fail-on }}
+        GEOLINT_CONFIG: ${{ inputs.config }}
+        GEOLINT_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -uo pipefail
+
+        args=(--format "$GEOLINT_FORMAT" --fail-on "$GEOLINT_FAIL_ON")
+        if [ -n "$GEOLINT_CONFIG" ]; then
+          args+=(--config "$GEOLINT_CONFIG")
+        fi
+        if [ -n "$GEOLINT_OUTPUT" ]; then
+          args+=(--output "$GEOLINT_OUTPUT")
+        fi
+
+        # Word splitting is intentional so callers can pass globs and lists.
+        # shellcheck disable=SC2086
+        geojson-openapi-lint "${args[@]}" $GEOLINT_SPEC
+        code=$?
+
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "report=$GEOLINT_OUTPUT" >> "$GITHUB_OUTPUT"
+
+        if [ "$code" -eq 2 ]; then
+          echo "::error title=geojson-openapi-lint::The linter could not run (usage or parse error)."
+        fi
+        exit "$code"
